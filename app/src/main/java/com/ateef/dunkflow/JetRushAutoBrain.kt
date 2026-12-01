@@ -45,6 +45,11 @@ class JetRushAutoBrain {
     private var consecutiveRoundCompleteFrames: Int = 0
 
     fun reset() {
+        hasJetLock = false
+        rawJetX = 0.5f
+        jetVx = 0f
+        lastCoinX = 0.5f
+        coinHoldFrames = 0
         smoothedJetX = 0.5f
         hasJetHistory = false
         missingJetFrames = 0
@@ -206,50 +211,55 @@ class JetRushAutoBrain {
         return consecutiveRoundCompleteFrames >= 2
     }
 
+    private var rawJetX: Float = 0.5f
+    private var jetVx: Float = 0f
+    private var hasJetLock: Boolean = false
+    private var lastCoinX: Float = 0.5f
+    private var coinHoldFrames: Int = 0
+
     private fun detectJetX(pixels: IntArray, width: Int, height: Int): Float {
-        val xStart = (width * 0.04f).toInt().coerceIn(0, width - 1)
-        val xEnd = (width * 0.96f).toInt().coerceIn(xStart + 1, width)
-        val yStart = (height * 0.55f).toInt().coerceIn(0, height - 1)
-        val yEnd = (height * 0.66f).toInt().coerceIn(yStart + 1, height)
+        val yStart = (height * 0.52f).toInt().coerceIn(0, height - 1)
+        val yEnd = (height * 0.68f).toInt().coerceIn(yStart + 1, height)
+        val xStart = (width * 0.04f).toInt()
+        val xEnd = (width * 0.96f).toInt()
 
-        var redXSum = 0L
-        var redCount = 0
+        var sumX = 0L
+        var count = 0
 
-        for (y in yStart until yEnd) {
+        for (y in yStart until yEnd step 2) {
             val rowOffset = y * width
-            for (x in xStart until xEnd) {
-                val c = pixels[rowOffset + x]
-                val r = (c ushr 16) and 0xFF
-                val g = (c ushr 8) and 0xFF
-                val b = c and 0xFF
-                if (r > 160 && g < 50 && b < 55 && (r - g) > 115) {
-                    redXSum += x
-                    redCount++
+            for (x in xStart until xEnd step 2) {
+                val p = pixels[rowOffset + x]
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+
+                if (r > 150 && g < 55 && b < 60 && (r - g) > 105) {
+                    sumX += x
+                    count++
                 }
             }
         }
 
-        if (redCount >= MIN_JET_PIXELS) {
-            val rawJetX = (redXSum.toFloat() / redCount.toFloat()) / width.toFloat()
-            smoothedJetX = if (hasJetHistory) {
-                smoothedJetX * 0.35f + rawJetX * 0.65f
+        if (count >= MIN_JET_PIXELS) {
+            val measuredX = (sumX.toFloat() / (count * width)).coerceIn(0.08f, 0.92f)
+            if (hasJetLock) {
+                val smoothedX = rawJetX * 0.30f + measuredX * 0.70f
+                val instantVx = (smoothedX - rawJetX).coerceIn(-0.12f, 0.12f)
+                jetVx = jetVx * 0.40f + instantVx * 0.60f
+                rawJetX = smoothedX
             } else {
-                rawJetX
+                rawJetX = measuredX
+                jetVx = 0f
+                hasJetLock = true
             }
-            hasJetHistory = true
-            missingJetFrames = 0
         } else {
-            missingJetFrames++
-            if (missingJetFrames > 6) {
-                smoothedJetX = smoothedJetX * 0.85f + 0.5f * 0.15f
-            }
+            jetVx *= 0.5f
         }
 
-        return smoothedJetX.coerceIn(0.05f, 0.95f)
+        // Predict future X using sideways velocity so steering releases early without overshooting
+        return (rawJetX + jetVx * 1.45f).coerceIn(0.08f, 0.92f)
     }
-
-    private var lastCoinX: Float = 0.5f
-    private var coinHoldFrames: Int = 0
 
     private fun detectClosestRingTargetX(pixels: IntArray, width: Int, height: Int): Float {
         val yStart = (height * 0.24f).toInt().coerceIn(0, height - 1)
@@ -270,7 +280,6 @@ class JetRushAutoBrain {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
 
-                // High-saturation yellow/gold coin filter (rejects dull beige/sandstone walls)
                 if (r > 205 && g > 165 && b < 115 && (r - b) > 105 && (g - b) > 65) {
                     if (y > maxRingY) maxRingY = y
                     if (count < xs.size) {
@@ -284,8 +293,7 @@ class JetRushAutoBrain {
 
         if (count < MIN_RING_PIXELS || maxRingY < 0) return -1f
 
-        // Lock onto the closest yellow circle cluster (highest Y near the jet)
-        val bandTol = (height * 0.075f).toInt().coerceAtLeast(6)
+        val bandTol = (height * 0.12f).toInt().coerceAtLeast(10)
         var sumX = 0L
         var nearCount = 0
         var minX = width
@@ -302,17 +310,15 @@ class JetRushAutoBrain {
         }
 
         if (nearCount < MIN_RING_PIXELS) return -1f
-        // Ignore wide horizontal background glares
-        if ((maxX - minX) > width * 0.36f) return -1f
+        if ((maxX - minX) > width * 0.42f) return -1f
 
-        val targetX = (sumX.toFloat() / (nearCount * width)).coerceIn(0.10f, 0.90f)
+        val targetX = (sumX.toFloat() / (nearCount * width)).coerceIn(0.17f, 0.83f)
         lastCoinX = targetX
-        coinHoldFrames = 14
+        coinHoldFrames = 12
         return targetX
     }
 
     private fun detectCorridorFallbackX(pixels: IntArray, width: Int, height: Int): Float {
-        // Pure coin-following: hold the last coin's X briefly between waves, then glide to center
         if (coinHoldFrames > 0) {
             coinHoldFrames--
             return lastCoinX
@@ -331,12 +337,12 @@ class JetRushAutoBrain {
         private const val MIN_RING_PIXELS = 2
         private const val DARK_WALL_LUMA_THRESHOLD = 65
 
-        private const val STEER_DEADZONE = 0.016f
-        private const val FULL_DEFLECTION_ERROR = 0.28f
+        private const val STEER_DEADZONE = 0.024f
+        private const val FULL_DEFLECTION_ERROR = 0.36f
 
-        private const val NORM_MIN_PULSE_MS = 45L
-        private const val NORM_MAX_PULSE_MS = 160L
-        private const val FAST_MIN_PULSE_MS = 55L
-        private const val FAST_MAX_PULSE_MS = 180L
+        private const val NORM_MIN_PULSE_MS = 18L
+        private const val NORM_MAX_PULSE_MS = 65L
+        private const val FAST_MIN_PULSE_MS = 22L
+        private const val FAST_MAX_PULSE_MS = 80L
     }
 }
