@@ -133,7 +133,7 @@ class JetRushAutoBrain {
 
         // 3. Golden ring cluster scan (y: 30%..56%), prioritizing closest ring (highest y)
         val ringTargetX = detectClosestRingTargetX(pixels, width, height)
-        val ringDetected = !ringTargetX.isNaN()
+        val ringDetected = ringTargetX.isFinite() && ringTargetX in 0f..1f
 
         // 4. Fallback corridor openness comparison (y: 40%..52%) when no rings are visible
         val targetX = if (ringDetected) {
@@ -263,7 +263,7 @@ class JetRushAutoBrain {
 
     private fun detectClosestRingTargetX(pixels: IntArray, width: Int, height: Int): Float {
         val yStart = (height * 0.24f).toInt().coerceIn(0, height - 1)
-        val yEnd = (height * 0.56f).toInt().coerceIn(yStart + 1, height)
+        val yEnd = (height * 0.49f).toInt().coerceIn(yStart + 1, height)
         val xStart = (width * 0.06f).toInt()
         val xEnd = (width * 0.94f).toInt()
 
@@ -291,7 +291,7 @@ class JetRushAutoBrain {
             }
         }
 
-        if (count < MIN_RING_PIXELS || maxRingY < 0) return -1f
+        if (count < MIN_RING_PIXELS || maxRingY < 0) return Float.NaN
 
         val bandTol = (height * 0.12f).toInt().coerceAtLeast(10)
         var sumX = 0L
@@ -309,10 +309,10 @@ class JetRushAutoBrain {
             }
         }
 
-        if (nearCount < MIN_RING_PIXELS) return -1f
-        if ((maxX - minX) > width * 0.42f) return -1f
+        if (nearCount < MIN_RING_PIXELS) return Float.NaN
+        if ((maxX - minX) > width * 0.42f) return Float.NaN
 
-        val targetX = (sumX.toFloat() / (nearCount * width)).coerceIn(0.17f, 0.83f)
+        val targetX = (sumX.toFloat() / (nearCount * width)).coerceIn(0.22f, 0.78f)
         lastCoinX = targetX
         coinHoldFrames = 12
         return targetX
