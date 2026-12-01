@@ -280,7 +280,7 @@ class JetRushAutoBrain {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
 
-                if (r >= 220 && g >= 180 && b <= 165 && (r - b) >= 75 && (g - b) >= 52) > 105 && (g - b) > 65) {
+                if (r >= 220 && g >= 180 && b <= 165 && (r - b) >= 75 && (g - b) >= 52) {
                     if (y > maxRingY) maxRingY = y
                     if (count < xs.size) {
                         xs[count] = x
