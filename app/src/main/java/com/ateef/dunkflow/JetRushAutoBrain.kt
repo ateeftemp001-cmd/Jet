@@ -182,8 +182,8 @@ class JetRushAutoBrain {
     private fun detectRoundComplete(pixels: IntArray, width: Int, height: Int): Boolean {
         val xStart = (width * 0.22f).toInt().coerceIn(0, width - 1)
         val xEnd = (width * 0.78f).toInt().coerceIn(xStart + 1, width)
-        val yStart = (height * 0.72f).toInt().coerceIn(0, height - 1)
-        val yEnd = (height * 0.84f).toInt().coerceIn(yStart + 1, height)
+        val yStart = (height * 0.22f).toInt().coerceIn(0, height - 1)
+        val yEnd = (height * 0.56f).toInt().coerceIn(yStart + 1, height)
 
         var whitePixels = 0
         var totalPixels = 0
@@ -218,8 +218,8 @@ class JetRushAutoBrain {
     private var coinHoldFrames: Int = 0
 
     private fun detectJetX(pixels: IntArray, width: Int, height: Int): Float {
-        val yStart = (height * 0.52f).toInt().coerceIn(0, height - 1)
-        val yEnd = (height * 0.68f).toInt().coerceIn(yStart + 1, height)
+        val yStart = (height * 0.22f).toInt().coerceIn(0, height - 1)
+        val yEnd = (height * 0.56f).toInt().coerceIn(yStart + 1, height)
         val xStart = (width * 0.04f).toInt()
         val xEnd = (width * 0.96f).toInt()
 
@@ -262,8 +262,8 @@ class JetRushAutoBrain {
     }
 
     private fun detectClosestRingTargetX(pixels: IntArray, width: Int, height: Int): Float {
-        val yStart = (height * 0.24f).toInt().coerceIn(0, height - 1)
-        val yEnd = (height * 0.49f).toInt().coerceIn(yStart + 1, height)
+        val yStart = (height * 0.22f).toInt().coerceIn(0, height - 1)
+        val yEnd = (height * 0.56f).toInt().coerceIn(yStart + 1, height)
         val xStart = (width * 0.06f).toInt()
         val xEnd = (width * 0.94f).toInt()
 
@@ -280,7 +280,7 @@ class JetRushAutoBrain {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
 
-                if (r > 205 && g > 165 && b < 115 && (r - b) > 105 && (g - b) > 65) {
+                if (r >= 220 && g >= 180 && b <= 165 && (r - b) >= 75 && (g - b) >= 52) > 105 && (g - b) > 65) {
                     if (y > maxRingY) maxRingY = y
                     if (count < xs.size) {
                         xs[count] = x
@@ -323,8 +323,8 @@ class JetRushAutoBrain {
             coinHoldFrames--
             return lastCoinX
         }
-        lastCoinX = lastCoinX * 0.85f + 0.50f * 0.15f
-        return lastCoinX
+        // Hold current horizontal line (LEVEL) when no coins are visible instead of pulling to 0.50f
+        return rawJetX
     }
 
     companion object {
@@ -337,12 +337,12 @@ class JetRushAutoBrain {
         private const val MIN_RING_PIXELS = 2
         private const val DARK_WALL_LUMA_THRESHOLD = 65
 
-        private const val STEER_DEADZONE = 0.024f
-        private const val FULL_DEFLECTION_ERROR = 0.36f
+        private const val STEER_DEADZONE = 0.032f
+        private const val FULL_DEFLECTION_ERROR = 0.42f
 
-        private const val NORM_MIN_PULSE_MS = 18L
-        private const val NORM_MAX_PULSE_MS = 65L
-        private const val FAST_MIN_PULSE_MS = 22L
-        private const val FAST_MAX_PULSE_MS = 80L
+        private const val NORM_MIN_PULSE_MS = 12L
+        private const val NORM_MAX_PULSE_MS = 38L
+        private const val FAST_MIN_PULSE_MS = 14L
+        private const val FAST_MAX_PULSE_MS = 45L
     }
 }
