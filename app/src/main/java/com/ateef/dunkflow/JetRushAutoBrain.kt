@@ -251,7 +251,7 @@ class JetRushAutoBrain {
     private fun detectClosestRingTargetX(pixels: IntArray, width: Int, height: Int): Float {
         val xStart = (width * 0.04f).toInt().coerceIn(0, width - 1)
         val xEnd = (width * 0.96f).toInt().coerceIn(xStart + 1, width)
-        val yStart = (height * 0.30f).toInt().coerceIn(0, height - 1)
+        val yStart = (height * 0.25f).toInt().coerceIn(0, height - 1)
         val yEnd = (height * 0.56f).toInt().coerceIn(yStart + 1, height)
 
         val bandWidth = (xEnd - xStart).coerceAtLeast(1)
@@ -272,7 +272,7 @@ class JetRushAutoBrain {
                 val r = (c ushr 16) and 0xFF
                 val g = (c ushr 8) and 0xFF
                 val b = c and 0xFF
-                if (r > 205 && g > 160 && b < 100 && (r - b) > 110) {
+                if (r > 195 && g > 155 && b < 160 && (r - b) > 65 && (g - b) > 40) {
                     val colBin = (((x - xStart) * GRID_COLS) / bandWidth).coerceIn(0, GRID_COLS - 1)
                     val idx = rowBase + colBin
                     binCount[idx]++
@@ -417,15 +417,15 @@ class JetRushAutoBrain {
         private const val GRID_SIZE = GRID_ROWS * GRID_COLS
 
         private const val MIN_JET_PIXELS = 4
-        private const val MIN_RING_PIXELS = 4
+        private const val MIN_RING_PIXELS = 2
         private const val DARK_WALL_LUMA_THRESHOLD = 65
 
-        private const val STEER_DEADZONE = 0.035f
+        private const val STEER_DEADZONE = 0.018f
         private const val FULL_DEFLECTION_ERROR = 0.28f
 
         private const val NORM_MIN_PULSE_MS = 45L
-        private const val NORM_MAX_PULSE_MS = 140L
+        private const val NORM_MAX_PULSE_MS = 165L
         private const val FAST_MIN_PULSE_MS = 55L
-        private const val FAST_MAX_PULSE_MS = 155L
+        private const val FAST_MAX_PULSE_MS = 185L
     }
 }
