@@ -1,0 +1,6 @@
+{
+  "name": "SlashPad",
+  "description": "Floating overlay auto-pilot controller for Jet Rush with accessibility gesture steering and real-time screen analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

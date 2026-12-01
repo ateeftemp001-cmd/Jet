@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">SlashPad</string>
+    <string name="accessibility_service_description">Enables SlashPad hands-free steering gestures and frame analysis for Jet Rush auto-pilot.</string>
+    <string name="hero_badge">JET RUSH AUTO-PILOT</string>
+    <string name="hero_title">SlashPad Flight Control</string>
+    <string name="hero_subtitle">Proportional hold-steering overlay with real-time ring targeting and automatic round-end cutoff.</string>
+    <string name="status_overlay_active">Floating Bar Active</string>
+    <string name="status_overlay_idle">Floating Bar Offline</string>
+    <string name="perm_overlay_title">Display Over Other Apps</string>
+    <string name="perm_overlay_desc">Required to render the compact non-focusable top control bar during Jet Rush.</string>
+    <string name="perm_accessibility_title">Accessibility Hold &amp; Vision</string>
+    <string name="perm_accessibility_desc">Allows SlashPad to read frames and dispatch smooth hold-left / hold-right strokes.</string>
+    <string name="perm_ready">GRANTED</string>
+    <string name="perm_missing">ACTION NEEDED</string>
+    <string name="btn_grant">Configure</string>
+    <string name="btn_start_overlay">Launch Floating Bar</string>
+    <string name="btn_stop_overlay">Stop Floating Bar</string>
+    <string name="guide_title">Flight Checklist</string>
+    <string name="guide_step_1">1. Enable Display Over Apps and SlashPad Accessibility Service above.</string>
+    <string name="guide_step_2">2. Tap Launch Floating Bar, open Jet Rush, and start a match manually.</string>
+    <string name="guide_step_3">3. Tap AUTO: ON on the top bar. SlashPad lifts and turns OFF automatically when Round Complete appears.</string>
+</resources>
