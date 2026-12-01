@@ -248,166 +248,77 @@ class JetRushAutoBrain {
         return smoothedJetX.coerceIn(0.05f, 0.95f)
     }
 
+    private var lastCoinX: Float = 0.5f
+    private var coinHoldFrames: Int = 0
+
     private fun detectClosestRingTargetX(pixels: IntArray, width: Int, height: Int): Float {
-        val xStart = (width * 0.04f).toInt().coerceIn(0, width - 1)
-        val xEnd = (width * 0.96f).toInt().coerceIn(xStart + 1, width)
-        val yStart = (height * 0.25f).toInt().coerceIn(0, height - 1)
+        val yStart = (height * 0.24f).toInt().coerceIn(0, height - 1)
         val yEnd = (height * 0.56f).toInt().coerceIn(yStart + 1, height)
+        val xStart = (width * 0.06f).toInt()
+        val xEnd = (width * 0.94f).toInt()
 
-        val bandWidth = (xEnd - xStart).coerceAtLeast(1)
-        val bandHeight = (yEnd - yStart).coerceAtLeast(1)
+        var maxRingY = -1
+        val xs = IntArray(512)
+        val ys = IntArray(512)
+        var count = 0
 
-        binCount.fill(0)
-        binXSum.fill(0)
-        binYSum.fill(0)
-        binMaxY.fill(0)
-        visited.fill(false)
-
-        for (y in yStart until yEnd) {
+        for (y in yStart until yEnd step 2) {
             val rowOffset = y * width
-            val rowBin = (((y - yStart) * GRID_ROWS) / bandHeight).coerceIn(0, GRID_ROWS - 1)
-            val rowBase = rowBin * GRID_COLS
-            for (x in xStart until xEnd) {
-                val c = pixels[rowOffset + x]
-                val r = (c ushr 16) and 0xFF
-                val g = (c ushr 8) and 0xFF
-                val b = c and 0xFF
-                if (r > 195 && g > 155 && b < 160 && (r - b) > 65 && (g - b) > 40) {
-                    val colBin = (((x - xStart) * GRID_COLS) / bandWidth).coerceIn(0, GRID_COLS - 1)
-                    val idx = rowBase + colBin
-                    binCount[idx]++
-                    binXSum[idx] += x
-                    binYSum[idx] += y
-                    if (y > binMaxY[idx]) {
-                        binMaxY[idx] = y
+            for (x in xStart until xEnd step 2) {
+                val p = pixels[rowOffset + x]
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+
+                // High-saturation yellow/gold coin filter (rejects dull beige/sandstone walls)
+                if (r > 205 && g > 165 && b < 115 && (r - b) > 105 && (g - b) > 65) {
+                    if (y > maxRingY) maxRingY = y
+                    if (count < xs.size) {
+                        xs[count] = x
+                        ys[count] = y
+                        count++
                     }
                 }
             }
         }
 
-        var bestClusterMaxY = -1
-        var bestClusterPixels = 0
-        var bestClusterXSum = 0L
+        if (count < MIN_RING_PIXELS || maxRingY < 0) return -1f
 
-        for (startIdx in 0 until GRID_SIZE) {
-            if (visited[startIdx] || binCount[startIdx] == 0) continue
+        // Lock onto the closest yellow circle cluster (highest Y near the jet)
+        val bandTol = (height * 0.075f).toInt().coerceAtLeast(6)
+        var sumX = 0L
+        var nearCount = 0
+        var minX = width
+        var maxX = 0
 
-            var head = 0
-            var tail = 0
-            bfsQueue[tail++] = startIdx
-            visited[startIdx] = true
-
-            var compPixels = 0
-            var compXSum = 0L
-            var compMaxY = 0
-
-            while (head < tail) {
-                val cur = bfsQueue[head++]
-                compPixels += binCount[cur]
-                compXSum += binXSum[cur]
-                if (binMaxY[cur] > compMaxY) {
-                    compMaxY = binMaxY[cur]
-                }
-
-                val curR = cur / GRID_COLS
-                val curC = cur % GRID_COLS
-
-                for (dr in -1..1) {
-                    val nr = curR + dr
-                    if (nr < 0 || nr >= GRID_ROWS) continue
-                    for (dc in -1..1) {
-                        if (dr == 0 && dc == 0) continue
-                        val nc = curC + dc
-                        if (nc < 0 || nc >= GRID_COLS) continue
-                        val nIdx = nr * GRID_COLS + nc
-                        if (!visited[nIdx] && binCount[nIdx] > 0) {
-                            visited[nIdx] = true
-                            bfsQueue[tail++] = nIdx
-                        }
-                    }
-                }
-            }
-
-            if (compPixels < MIN_RING_PIXELS) continue
-
-            val yDelta = compMaxY - bestClusterMaxY
-            val isCloser = yDelta > 4
-            val isSameDepthLarger = abs(yDelta) <= 4 && compPixels > bestClusterPixels
-
-            if (bestClusterMaxY < 0 || isCloser || isSameDepthLarger) {
-                bestClusterMaxY = compMaxY
-                bestClusterPixels = compPixels
-                bestClusterXSum = compXSum
+        for (i in 0 until count) {
+            if (maxRingY - ys[i] <= bandTol) {
+                val rx = xs[i]
+                sumX += rx
+                nearCount++
+                if (rx < minX) minX = rx
+                if (rx > maxX) maxX = rx
             }
         }
 
-        if (bestClusterPixels == 0) {
-            return Float.NaN
-        }
+        if (nearCount < MIN_RING_PIXELS) return -1f
+        // Ignore wide horizontal background glares
+        if ((maxX - minX) > width * 0.36f) return -1f
 
-        return ((bestClusterXSum.toFloat() / bestClusterPixels.toFloat()) / width.toFloat())
-            .coerceIn(0.08f, 0.92f)
+        val targetX = (sumX.toFloat() / (nearCount * width)).coerceIn(0.10f, 0.90f)
+        lastCoinX = targetX
+        coinHoldFrames = 14
+        return targetX
     }
 
     private fun detectCorridorFallbackX(pixels: IntArray, width: Int, height: Int): Float {
-        val yStart = (height * 0.40f).toInt().coerceIn(0, height - 1)
-        val yEnd = (height * 0.52f).toInt().coerceIn(yStart + 1, height)
-
-        val leftXStart = (width * 0.10f).toInt().coerceIn(0, width - 1)
-        val leftXEnd = (width * 0.46f).toInt().coerceIn(leftXStart + 1, width)
-
-        val rightXStart = (width * 0.54f).toInt().coerceIn(0, width - 1)
-        val rightXEnd = (width * 0.90f).toInt().coerceIn(rightXStart + 1, width)
-
-        var leftLumSum = 0L
-        var leftDarkCount = 0
-        var leftTotal = 0
-
-        var rightLumSum = 0L
-        var rightDarkCount = 0
-        var rightTotal = 0
-
-        for (y in yStart until yEnd) {
-            val rowOffset = y * width
-            for (x in leftXStart until leftXEnd) {
-                val c = pixels[rowOffset + x]
-                val r = (c ushr 16) and 0xFF
-                val g = (c ushr 8) and 0xFF
-                val b = c and 0xFF
-                val lum = (r * 299 + g * 587 + b * 114) / 1000
-                leftLumSum += lum
-                if (lum < DARK_WALL_LUMA_THRESHOLD) leftDarkCount++
-                leftTotal++
-            }
-            for (x in rightXStart until rightXEnd) {
-                val c = pixels[rowOffset + x]
-                val r = (c ushr 16) and 0xFF
-                val g = (c ushr 8) and 0xFF
-                val b = c and 0xFF
-                val lum = (r * 299 + g * 587 + b * 114) / 1000
-                rightLumSum += lum
-                if (lum < DARK_WALL_LUMA_THRESHOLD) rightDarkCount++
-                rightTotal++
-            }
+        // Pure coin-following: hold the last coin's X briefly between waves, then glide to center
+        if (coinHoldFrames > 0) {
+            coinHoldFrames--
+            return lastCoinX
         }
-
-        if (leftTotal == 0 || rightTotal == 0) return 0.5f
-
-        val leftAvgLum = leftLumSum.toFloat() / leftTotal.toFloat()
-        val leftDarkRatio = leftDarkCount.toFloat() / leftTotal.toFloat()
-        val leftOpenness = leftAvgLum - leftDarkRatio * 120f
-
-        val rightAvgLum = rightLumSum.toFloat() / rightTotal.toFloat()
-        val rightDarkRatio = rightDarkCount.toFloat() / rightTotal.toFloat()
-        val rightOpenness = rightAvgLum - rightDarkRatio * 120f
-
-        val opennessDiff = rightOpenness - leftOpenness
-        if (abs(opennessDiff) < 8f) {
-            return 0.5f
-        }
-
-        val gentleOffset = (opennessDiff / 140f).coerceIn(-0.18f, 0.18f)
-        return (0.5f + gentleOffset).coerceIn(0.25f, 0.75f)
+        lastCoinX = lastCoinX * 0.85f + 0.50f * 0.15f
+        return lastCoinX
     }
 
     companion object {
@@ -420,12 +331,12 @@ class JetRushAutoBrain {
         private const val MIN_RING_PIXELS = 2
         private const val DARK_WALL_LUMA_THRESHOLD = 65
 
-        private const val STEER_DEADZONE = 0.018f
+        private const val STEER_DEADZONE = 0.016f
         private const val FULL_DEFLECTION_ERROR = 0.28f
 
         private const val NORM_MIN_PULSE_MS = 45L
-        private const val NORM_MAX_PULSE_MS = 165L
+        private const val NORM_MAX_PULSE_MS = 160L
         private const val FAST_MIN_PULSE_MS = 55L
-        private const val FAST_MAX_PULSE_MS = 185L
+        private const val FAST_MAX_PULSE_MS = 180L
     }
 }
